@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/sharleen/rssagg/internal/auth"
 	"github.com/sharleen/rssagg/internal/database"
 )
 
@@ -20,7 +21,6 @@ func (apiCfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Reques
 	params := parameters{}
 	err := decoder.Decode(&params)
 	if err != nil {
-		log.Fatal("Failed to decode params:", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -32,10 +32,26 @@ func (apiCfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Reques
 		Name: params.Name,
 	})
 	if err != nil {
-		log.Fatal("Failed to create user:", err)
-		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Couldn't create user: %v", err))
+		log.Printf("Failed to create user: %v", err)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintln("Couldn't create user"))
 		return
 	}
 
-	respondWithJSON(w, 200, databaseUserToAPIUser(user))
+	respondWithJSON(w, http.StatusCreated, databaseUserToAPIUser(user))
+}
+
+func (apiCfg *apiConfig) handlerGetUser(w http.ResponseWriter, r *http.Request) {
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, fmt.Sprintln("Unauthorized"))
+		return
+	}
+
+	user, err := apiCfg.DB.GetUserByAPIKey(r.Context(), apiKey)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintln("Couldn't get user"))
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, databaseUserToAPIUser(user))
 }
