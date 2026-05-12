@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi"
 	"github.com/google/uuid"
 	"github.com/sharleen/rssagg/internal/database"
 )
@@ -50,4 +51,25 @@ func (apiCfg *apiConfig) handlerGetFeedFollows(w http.ResponseWriter, r *http.Re
 
 	respondWithJSON(w, http.StatusOK, databaseFeedFollowsToAPIFeedFollows(feedFollows))
 
+}
+
+func (apiCfg *apiConfig) handlerDeleteFeedFollow(w http.ResponseWriter, r *http.Request, user database.User) {
+	feedFollowIDStr := chi.URLParam(r, "feedFollowID")
+	feedFollowID, err := uuid.Parse(feedFollowIDStr)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid feed follow ID")
+		return
+	}
+
+	err = apiCfg.DB.DeleteFeedFollow(r.Context(), database.DeleteFeedFollowParams{
+		ID:     feedFollowID,
+		UserID: user.ID,
+	})
+	if err != nil {
+		log.Printf("Failed to delete feed follow: %v", err)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintln("Couldn't delete feed follow"))
+		return
+	}
+
+	respondWithJSON(w, http.StatusNoContent, struct{}{})
 }
